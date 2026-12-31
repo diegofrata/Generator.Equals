@@ -1,8 +1,5 @@
 name: Release
 
-env:
-  NUGET_API_KEY: ${{secrets.NUGET_API_KEY}}
-  
 on:
   push:
     tags:
@@ -13,6 +10,9 @@ jobs:
 
     runs-on: ubuntu-latest
     if: github.repository_owner == 'diegofrata'
+    permissions:
+      contents: read
+      id-token: write # NuGet trusted publishing (OIDC)
 
     steps:
     - uses: actions/checkout@v4
@@ -37,6 +37,14 @@ jobs:
       run: |
         dotnet pack Generator.Equals.Runtime/Generator.Equals.Runtime.csproj /p:PackageVersion=$VERSION /p:Version=$VERSION -c Release -o ./publish
         dotnet pack Generator.Equals/Generator.Equals.csproj /p:PackageVersion=$VERSION /p:Version=$VERSION -c Release -o ./publish
-    - name: Publish  
+    - name: NuGet login
+      id: login
       if: startsWith(github.ref, 'refs/tags')
-      run: dotnet nuget push './publish/**/*.nupkg' -s https://api.nuget.org/v3/index.json -k $NUGET_API_KEY --skip-duplicate
+      uses: NuGet/login@v1
+      with:
+        user: diegofrata
+    - name: Publish
+      if: startsWith(github.ref, 'refs/tags')
+      env:
+        NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+      run: dotnet nuget push './publish/**/*.nupkg' -s https://api.nuget.org/v3/index.json -k "$NUGET_API_KEY" --skip-duplicate
